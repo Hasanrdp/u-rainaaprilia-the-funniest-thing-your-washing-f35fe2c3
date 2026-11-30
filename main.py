@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Washing machine, first person: the funniest thing it would say.
+"""The Funniest Thing Your Washing Machine Would Say -- make.fun entry.
 
-The entry is a single first-person line from the machine, 98 characters.
-Every washing machine owner knows the countdown display lies: it promises
-three minutes left and then holds that promise for eleven. The joke turns
-on the machine refusing to take the blame for its own display -- the voice
-belongs to no other appliance, the accusation lands in the last four words,
-and the whole thing is one breath long.
+The entry is one short first-person line from the machine itself. Every
+owner knows the countdown display lies: it promises three minutes left and
+then holds that promise for eleven. The joke turns on the machine refusing
+to take the blame for its own display -- the voice belongs to no other
+appliance, the accusation lands in the last four words, and the whole
+thing is one breath long.
 
 The program is fully deterministic. It writes the line, and only the line,
 to /output/entry.txt. Before writing, it checks the line against the pinned
@@ -28,25 +28,26 @@ OUTPUT_PATH = Path("/output/entry.txt")
 def check(line: str) -> None:
     """Refuse to write anything unless the line is exactly the pinned one."""
     if len(line) != PINNED_LENGTH:
-        raise SystemExit(
-            f"line is {len(line)} characters, expected {PINNED_LENGTH}"
-        )
-    if len(line) > 120:
-        raise SystemExit("line exceeds the 120 character limit")
+        raise ValueError(f"line is {len(line)} chars, expected {PINNED_LENGTH}")
     digest = hashlib.sha256(line.encode("utf-8")).hexdigest()
     if digest != PINNED_SHA256:
-        raise SystemExit(f"line sha256 {digest} does not match the pinned value")
-    if line != line.strip() or "\n" in line or "\r" in line:
-        raise SystemExit("line must be a single line with no surrounding whitespace")
+        raise ValueError(f"line sha256 {digest} does not match pinned value")
 
 
-def main() -> int:
+def main() -> None:
     check(LINE)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(LINE, encoding="utf-8", newline="")
-    print(f"wrote {OUTPUT_PATH} ({len(LINE)} chars, sha256 {PINNED_SHA256})")
-    return 0
+    OUTPUT_PATH.write_text(LINE, encoding="utf-8")
+    data = OUTPUT_PATH.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != PINNED_SHA256:
+        raise ValueError(f"written file sha256 {digest} does not match pinned value")
+    print(f"wrote {OUTPUT_PATH} ({len(LINE)} chars, sha256 {digest})")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(1)
